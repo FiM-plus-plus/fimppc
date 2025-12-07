@@ -1,8 +1,27 @@
 //
-//  File.swift
+//  AsyncStream + extensions.swift
 //  fimppc
 //
 //  Created by Ky on 2025-12-03.
 //
 
 import Foundation
+
+
+
+private extension AsyncStream {
+    init<C: Collection>(_ source: C)
+    where C.Element == Self.Element,
+        Element: Sendable
+    {
+        var iterator = source.makeIterator()
+        self.init { continuation in
+            if let next = iterator.next() {
+                continuation.yield(next)
+            }
+            else {
+                continuation.finish()
+            }
+        }
+    }
+}
