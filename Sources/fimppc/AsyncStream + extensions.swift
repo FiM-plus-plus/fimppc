@@ -10,7 +10,7 @@ import Foundation
 
 
 
-private extension AsyncStream {
+internal extension AsyncStream {
     init<C: Collection>(_ source: C)
     where C.Element == Self.Element,
         Element: Sendable
@@ -24,5 +24,18 @@ private extension AsyncStream {
                 continuation.finish()
             }
         }
+    }
+}
+
+
+
+
+internal extension AsyncSequence {
+    func collect() async throws(Failure) -> [Element] {
+        var result: [Element] = []
+        for try await element in self {
+            result.append(element)
+        }
+        return result
     }
 }

@@ -8,7 +8,7 @@
 
 import Foundation
 
-import Covfefe
+@preconcurrency import Covfefe
 import Introspection
 import OptionalTools
 import SimpleLogging
@@ -19,8 +19,9 @@ private let grammarResource = (name: "FiM++ 1.1 grammar EBNF", extension: ".txt"
 
 
 
-public struct Compiler {
+public struct Compiler: Sendable {
     let grammar: Grammar
+    let parser: Parser
     
     
     init() throws {
@@ -33,6 +34,7 @@ public struct Compiler {
         let grammarFileContents = try String(contentsOf: grammarFileUrl, encoding: .utf8)
         
         grammar = try Grammar(ebnf: grammarFileContents, start: "report")
+        parser = EarleyParser(grammar: grammar)
     }
 }
 
@@ -73,8 +75,8 @@ public enum CorruptedBundleError: LocalizedError {
 // MARK: - compile
 
 public extension Compiler {
-    func compile(_ sourceFilePaths: [URL]) async -> [Data] {
-        await compile(sourceFilePaths.map { (url: URL) -> LazySourceLoader in
+    func compile(_ sourceFilePaths: [URL]) async throws -> [Data] {
+        try await compile(sourceFilePaths.map { (url: URL) -> LazySourceLoader in
             let fileURL = url
             return { @Sendable () async throws -> String in
                 let data = try Data(contentsOf: fileURL)
@@ -85,25 +87,32 @@ public extension Compiler {
     }
     
     
-    func compile(_ sources: [LazySourceLoader]) async -> [Data] {
+    func compile(_ sources: [LazySourceLoader]) async throws -> [Data] {
         let tasks: [Task<String, Error>] = sources.map { sourceLoader in
             Task { try await sourceLoader() }
         }
-        var outputs: [Data] = []
-        for task in tasks {
-            do {
-                let source = try await task.value
-                outputs.append(await compile(source))
-            } catch {
-                log(error: error)
+        
+        return try await withThrowingTaskGroup(of: Data.self, returning: [Data].self) { taskGroup in
+            for task in tasks {
+                let goodToGo = taskGroup.addTaskUnlessCancelled {
+                    let source = try await task.value
+                    return try await compile(source)
+                }
+                
+                guard goodToGo else { break }
             }
+            
+            try await taskGroup.waitForAll()
+            
+            return try await taskGroup.collect()
         }
-        return outputs
     }
     
     
-    func compile(_ source: String) async -> Data {
-        return "TODO".data(using: .utf8)!
+    @Sendable
+    func compile(_ source: String) async throws -> Data {
+        let syntaxTree = try parser.syntaxTree(for: source)
+        return "\(syntaxTree)".data(using: .utf8)!
     }
     
     

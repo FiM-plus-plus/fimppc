@@ -31,10 +31,10 @@ struct fimppc: ParsableCommand {
                 data: FileHandle.standardInput.readDataToEndOfFile(),
                 encoding: .utf8)
                 .unwrappedOrThrow(error: InputError.emptyInput)
-            outputFiles = [await compiler.compile(input)]
+            outputFiles = [try await compiler.compile(input)]
         }
         else {
-            outputFiles = await compiler.compile(inputFilePaths.map { URL(filePath: $0) })
+            outputFiles = try await compiler.compile(inputFilePaths.map { URL(filePath: $0) })
         }
         
         for (index, outputFile) in outputFiles.enumerated() {
