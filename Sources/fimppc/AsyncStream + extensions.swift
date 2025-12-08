@@ -3,6 +3,7 @@
 //  fimppc
 //
 //  Created by Ky on 2025-12-03.
+//  Public domain, under The Fair License. See LICENSE.txt
 //
 
 import Foundation

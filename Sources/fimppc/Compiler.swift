@@ -3,6 +3,7 @@
 //  fimppc
 //
 //  Created by Ky on 2025-12-03.
+//  Public domain, under The Fair License. See LICENSE.txt
 //
 
 import Foundation
@@ -14,13 +15,21 @@ import SimpleLogging
 
 
 
+private let grammarResource = (name: "FiM++ 1.1 grammar EBNF", extension: ".txt")
+
+
+
 public struct Compiler {
     let grammar: Grammar
     
     
     init() throws {
-        let grammarFileUrl = try Bundle.main.url(forResource: "fimpp", withExtension: "ebnf")
+        let grammarFileUrl = try Bundle.main.url(
+            forResource: grammarResource.name,
+            withExtension: grammarResource.extension
+        )
             .unwrappedOrThrow(error: CorruptedBundleError.noGrammarFileFound)
+        
         let grammarFileContents = try String(contentsOf: grammarFileUrl, encoding: .utf8)
         
         grammar = try Grammar(ebnf: grammarFileContents, start: "report")
@@ -54,17 +63,8 @@ public enum CorruptedBundleError: LocalizedError {
     public var recoverySuggestion: String {
         switch self {
         case .noGrammarFileFound:
-            return "\(Introspection.appName) might be corrupted. You may need to re-download it, or modify the distribution to include the necessary grammar file."
+            return "\(Introspection.appName) might be corrupted. You may need to re-download it, or modify the distribution to include the necessary grammar file (\(grammarResource.name).\(grammarResource.extension))"
         }
-    }
-    
-    
-    public var localizedDescription: String {
-        """
-        \(errorDescription)
-        
-        \(recoverySuggestion)
-        """
     }
 }
 
@@ -93,7 +93,7 @@ public extension Compiler {
         for task in tasks {
             do {
                 let source = try await task.value
-                outputs.append(compile(source))
+                outputs.append(await compile(source))
             } catch {
                 log(error: error)
             }
@@ -102,9 +102,8 @@ public extension Compiler {
     }
     
     
-    func compile(_ source: String) -> Data {
-        
-        return Data()
+    func compile(_ source: String) async -> Data {
+        return "TODO".data(using: .utf8)!
     }
     
     

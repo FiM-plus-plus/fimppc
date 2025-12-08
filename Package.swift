@@ -28,7 +28,7 @@ let package = Package(
                 .product(name: "SimpleLogging", package: "Swift-Simple-Logging"),
             ],
             resources: [
-                .embedInCode("fimpp.ebnf")
+                .embedInCode("../../Grammar/FiM++ 1.1 grammar EBNF.txt")
             ],
         ),
     ]

@@ -15,21 +15,61 @@ import ArgumentParser
 @main
 struct fimppc: ParsableCommand {
     
+    @Flag(name: [.customShort("-", allowingJoined: false), .customLong("stdin")])
+    var useStdin: Bool = false
+    
     @Argument
     var inputFilePaths: [String]
     
-    mutating func run() throws {
-        let outputFiles = Compiler().compile(inputFilePaths.map { URL(filePath: $0) })
-        for outputFile in outputFiles {
+    
+    mutating func run() async throws {
+        let outputFiles: [Data]
+        let compiler = try Compiler()
+        
+        if useStdin || inputFilePaths.isEmpty {
+            let input = try String(
+                data: FileHandle.standardInput.readDataToEndOfFile(),
+                encoding: .utf8)
+                .unwrappedOrThrow(error: InputError.emptyInput)
+            outputFiles = [await compiler.compile(input)]
+        }
+        else {
+            outputFiles = await compiler.compile(inputFilePaths.map { URL(filePath: $0) })
+        }
+        
+        for (index, outputFile) in outputFiles.enumerated() {
             // `outputFile` is a URL, so give it an explicit URL destination.
-            let destination = URL(string: currentWorkingDirectory)!
-            try outputFile.write(to: destination)
+            let destination = URL(string: FileManager.default.currentDirectoryPath)!
+            try outputFile.write(to: destination.appending(component: "\(index).o"))
         }
     }
 }
 
 
 
-public var currentWorkingDirectory: String {
-    FileManager.default.currentDirectoryPath
+public enum InputError: LocalizedError {
+    case emptyInput
+    
+    public var errorDescription: String {
+        switch self {
+        case .emptyInput:
+            return "No input provided."
+        }
+    }
+    
+    
+    public var failureReason: String? {
+        switch self {
+        case .emptyInput:
+            return "No input file was specified, and stdin was empty."
+        }
+    }
+    
+    
+    public var recoverySuggestion: String? {
+        switch self {
+        case .emptyInput:
+            return "Specify input files/directories or provide input via stdin using `--stdin`."
+        }
+    }
 }
