@@ -15,7 +15,7 @@ import SimpleLogging
 
 
 
-private let grammarResource = (name: "FiM++ 1.1 grammar EBNF", extension: ".txt")
+private let grammarResource = (name: "FiM++ 1.1 grammar EBNF", extension: "txt")
 
 
 
@@ -25,11 +25,16 @@ public struct Compiler: Sendable {
     
     
     init() throws {
+        print("Resources at", Bundle.main.resourceURL ?? "(null)")
         let grammarFileUrl = try Bundle.main.url(
             forResource: grammarResource.name,
             withExtension: grammarResource.extension
         )
             .unwrappedOrThrow(error: CorruptedBundleError.noGrammarFileFound)
+        
+//        let x = #resourceLiteral(resourceName: grammarResource.name, withExtension: grammarResource.name)
+//        PackageResources.fim___1_1_grammar_EBNF
+        Bundle.module.FiM___1_1_grammar_EBNF
         
         let grammarFileContents = try String(contentsOf: grammarFileUrl, encoding: .utf8)
         
@@ -46,7 +51,7 @@ public enum CorruptedBundleError: LocalizedError {
     case noGrammarFileFound
     
     
-    public var errorDescription: String {
+    public var errorDescription: String? {
         switch self {
         case .noGrammarFileFound:
             return "No grammar file found in the bundle."
@@ -54,7 +59,7 @@ public enum CorruptedBundleError: LocalizedError {
     }
     
     
-    public var failureReason: String {
+    public var failureReason: String? {
         switch self {
         case .noGrammarFileFound:
             return "The grammar file is missing from the bundle."
@@ -62,7 +67,7 @@ public enum CorruptedBundleError: LocalizedError {
     }
     
     
-    public var recoverySuggestion: String {
+    public var recoverySuggestion: String? {
         switch self {
         case .noGrammarFileFound:
             return "\(Introspection.appName) might be corrupted. You may need to re-download it, or modify the distribution to include the necessary grammar file (\(grammarResource.name).\(grammarResource.extension))"

@@ -9,38 +9,46 @@
 import Foundation
 
 import ArgumentParser
+import SimpleLogging
 
 
 
 @main
-struct fimppc: ParsableCommand {
+struct fimppc: AsyncParsableCommand {
     
-    @Flag(name: [.customShort("-", allowingJoined: false), .customLong("stdin")])
+    @Flag(name: .customLong("stdin"), help: "Read source from stdin instead of source files")
     var useStdin: Bool = false
     
-    @Argument
+    @Argument(help: "Everything else you send is considered to be a path to a FiM++ source file")
     var inputFilePaths: [String]
     
     
     mutating func run() async throws {
-        let outputFiles: [Data]
-        let compiler = try Compiler()
-        
-        if useStdin || inputFilePaths.isEmpty {
-            let input = try String(
-                data: FileHandle.standardInput.readDataToEndOfFile(),
-                encoding: .utf8)
-                .unwrappedOrThrow(error: InputError.emptyInput)
-            outputFiles = [try await compiler.compile(input)]
+        do {
+            print("starting...")
+            let outputFiles: [Data]
+            let compiler = try Compiler()
+            
+            if useStdin || inputFilePaths.isEmpty {
+                let input = try String(
+                    data: FileHandle.standardInput.readDataToEndOfFile(),
+                    encoding: .utf8)
+                    .unwrappedOrThrow(error: InputError.emptyInput)
+                outputFiles = [try await compiler.compile(input)]
+            }
+            else {
+                outputFiles = try await compiler.compile(inputFilePaths.map { URL(filePath: $0) })
+            }
+            
+            for (index, outputFile) in outputFiles.enumerated() {
+                // `outputFile` is a URL, so give it an explicit URL destination.
+                let destination = URL(string: FileManager.default.currentDirectoryPath)!
+                try outputFile.write(to: destination.appending(component: "\(index).o"))
+            }
         }
-        else {
-            outputFiles = try await compiler.compile(inputFilePaths.map { URL(filePath: $0) })
-        }
-        
-        for (index, outputFile) in outputFiles.enumerated() {
-            // `outputFile` is a URL, so give it an explicit URL destination.
-            let destination = URL(string: FileManager.default.currentDirectoryPath)!
-            try outputFile.write(to: destination.appending(component: "\(index).o"))
+        catch let error as LocalizedError {
+            log(error: error.bestDescription)
+            throw error
         }
     }
 }
